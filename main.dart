@@ -1,11 +1,28 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-const purple = Color(0xFF4E0D6E);
-const yellow = Color(0xFFFFC400);
+const ink = Color(0xFF1C1324);
+const deep = Color(0xFF2B0A45);
+const purple = Color(0xFF6A1B9A);
+const orange = Color(0xFFFF5A1F);
+const bg = Color(0xFFF7F5FA);
+const headerGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [deep, purple]);
 
-void main() => runApp(const JhatPatApp());
+// टेस्ट OTP: असली SMS/Call के लिए OTP सेवा जोड़नी होगी
+const testOtp = '123456';
+
+late SharedPreferences prefs;
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  prefs = await SharedPreferences.getInstance();
+  runApp(const JhatPatApp());
+}
 
 class JhatPatApp extends StatelessWidget {
   const JhatPatApp({super.key});
@@ -14,25 +31,56 @@ class JhatPatApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
         title: 'JhatPat',
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(colorSchemeSeed: purple, useMaterial3: true),
-        home: const Shell(),
+        theme: ThemeData(
+          useMaterial3: true,
+          colorScheme:
+              ColorScheme.fromSeed(seedColor: purple, primary: purple),
+          scaffoldBackgroundColor: bg,
+        ),
+        home: const Root(),
       );
 }
 
-// x, y, w, h: home.jpg में उस चीज़ की तस्वीर की जगह
+class Root extends StatefulWidget {
+  const Root({super.key});
+
+  @override
+  State<Root> createState() => _RootState();
+}
+
+class _RootState extends State<Root> {
+  bool logged = prefs.getString('phone') != null;
+
+  @override
+  Widget build(BuildContext context) => logged
+      ? Shell(onLogout: () {
+          prefs.remove('phone');
+          prefs.remove('address');
+          setState(() => logged = false);
+        })
+      : Login(onDone: () => setState(() => logged = true));
+}
+
+// x, y, w, h: home.jpg में तस्वीर की जगह
 class Item {
   const Item(this.name, this.price, this.x, this.y, this.w, this.h);
   final String name;
-  final int price; // उदाहरण रेट (सेवाओं में 0)
+  final int price; // उदाहरण रेट
   final double x, y, w, h;
 }
+
+const logo = Item('', 0, 25, 16, 432, 92);
+const foodArt = Item('', 0, 22, 677, 185, 94);
+const groceryArt = Item('', 0, 235, 665, 188, 104);
+const serviceArt = Item('', 0, 485, 594, 125, 96);
+const salonArt = Item('', 0, 678, 594, 140, 118);
 
 const foods = [
   Item('पिज़्ज़ा', 150, 21, 838, 100, 52),
   Item('बर्गर', 60, 138, 838, 100, 52),
   Item('मोमोज़', 50, 255, 838, 100, 52),
   Item('चाउमीन', 70, 371, 838, 100, 52),
-  Item('समोसा (2 पीस)', 30, 487, 838, 100, 52),
+  Item('समोसा (2)', 30, 487, 838, 100, 52),
   Item('जलेबी 250g', 60, 605, 838, 100, 52),
   Item('वेज बिरयानी', 120, 728, 838, 100, 52),
   Item('रोटी (4)', 40, 22, 936, 100, 51),
@@ -69,15 +117,15 @@ const workers = [
 const interiors = [
   Item('वॉल पैनल', 0, 36, 1544, 66, 58),
   Item('फॉल्स सीलिंग', 0, 138, 1544, 66, 58),
-  Item('पेंटिंग (रंगाई)', 0, 235, 1544, 66, 58),
-  Item('कारपेंटर (बढ़ई)', 0, 324, 1544, 66, 58),
-  Item('टाइल्स लगाना', 0, 409, 1544, 66, 58),
+  Item('पेंटिंग', 0, 235, 1544, 66, 58),
+  Item('कारपेंटर', 0, 324, 1544, 66, 58),
+  Item('टाइल्स', 0, 409, 1544, 66, 58),
   Item('मॉड्यूलर किचन', 0, 501, 1544, 66, 58),
   Item('AC सेवा', 0, 591, 1544, 66, 58),
-  Item('सफाई (हाउसकीपिंग)', 0, 682, 1544, 66, 58),
+  Item('सफाई', 0, 682, 1544, 66, 58),
 ];
 
-Widget picture(Item i, {double w = 64, double h = 56}) => SizedBox(
+Widget picture(Item i, double w, double h) => SizedBox(
       width: w,
       height: h,
       child: FittedBox(
@@ -100,54 +148,280 @@ Widget picture(Item i, {double w = 64, double h = 56}) => SizedBox(
       ),
     );
 
-const logo = Item('', 0, 25, 16, 400, 92);
-const bannerArt = Item('', 0, 13, 282, 827, 276);
+BoxDecoration card([Color color = Colors.white]) => BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(20),
+      boxShadow: const [
+        BoxShadow(
+            color: Color(0x142B0A45), blurRadius: 14, offset: Offset(0, 6))
+      ],
+    );
 
-// दबाने पर बटन थोड़ा दबता है, ripple और हल्का कंपन
-class Tap extends StatefulWidget {
-  const Tap({super.key, required this.onTap, required this.child, this.color});
-  final VoidCallback onTap;
-  final Widget child;
-  final Color? color;
+Widget logoPill() => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: card(),
+      child: picture(logo, 160, 34),
+    );
+
+class Login extends StatefulWidget {
+  const Login({super.key, required this.onDone});
+  final VoidCallback onDone;
 
   @override
-  State<Tap> createState() => _TapState();
+  State<Login> createState() => _LoginState();
 }
 
-class _TapState extends State<Tap> {
-  bool down = false;
+class _LoginState extends State<Login> {
+  final phone = TextEditingController();
+  final otp = TextEditingController();
+  bool sent = false;
+  String via = 'SMS';
+  String error = '';
 
   @override
-  Widget build(BuildContext context) => AnimatedScale(
-        scale: down ? 0.94 : 1,
-        duration: const Duration(milliseconds: 100),
-        child: Material(
-          color: widget.color ?? Colors.white,
-          elevation: 2,
-          borderRadius: BorderRadius.circular(18),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onHighlightChanged: (v) => setState(() => down = v),
-            onTap: () {
-              HapticFeedback.lightImpact();
-              widget.onTap();
-            },
-            child: widget.child,
+  void dispose() {
+    phone.dispose();
+    otp.dispose();
+    super.dispose();
+  }
+
+  void send(String how) {
+    if (!RegExp(r'^[6-9][0-9]{9}$').hasMatch(phone.text)) {
+      setState(() => error = 'सही 10 अंकों का मोबाइल नंबर डालें');
+      return;
+    }
+    setState(() {
+      via = how;
+      sent = true;
+      error = '';
+    });
+  }
+
+  void verify() {
+    if (otp.text != testOtp) {
+      setState(() => error = 'गलत OTP');
+      return;
+    }
+    prefs.setString('phone', phone.text);
+    widget.onDone();
+  }
+
+  InputDecoration box(String label) => InputDecoration(
+        labelText: label,
+        counterText: '',
+        filled: true,
+        fillColor: bg,
+        border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide.none),
+      );
+
+  Widget bigButton(String text, VoidCallback onTap) => SizedBox(
+        width: double.infinity,
+        height: 52,
+        child: FilledButton(
+          style: FilledButton.styleFrom(
+              backgroundColor: orange,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14))),
+          onPressed: onTap,
+          child: Text(text,
+              style:
+                  const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: Container(
+          decoration: const BoxDecoration(gradient: headerGradient),
+          child: SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Column(children: [
+                  logoPill(),
+                  const SizedBox(height: 16),
+                  const Text('हर ज़रूरत, घर तक',
+                      style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 28),
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: card(),
+                    child: Column(children: [
+                      TextField(
+                        controller: phone,
+                        enabled: !sent,
+                        keyboardType: TextInputType.phone,
+                        maxLength: 10,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly
+                        ],
+                        decoration: box('मोबाइल नंबर'),
+                      ),
+                      const SizedBox(height: 12),
+                      if (!sent) ...[
+                        bigButton('SMS से OTP पाएँ', () => send('SMS')),
+                        TextButton.icon(
+                          onPressed: () => send('Call'),
+                          icon: const Icon(Icons.call),
+                          label: const Text('Call से OTP पाएँ'),
+                        ),
+                      ] else ...[
+                        Text('टेस्ट मोड: अभी कोई $via नहीं आता। OTP $testOtp डालें',
+                            textAlign: TextAlign.center),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: otp,
+                          keyboardType: TextInputType.number,
+                          maxLength: 6,
+                          decoration: box('OTP'),
+                        ),
+                        const SizedBox(height: 12),
+                        bigButton('लॉगिन करें', verify),
+                        TextButton(
+                          onPressed: () => setState(() {
+                            sent = false;
+                            error = '';
+                          }),
+                          child: const Text('नंबर बदलें'),
+                        ),
+                      ],
+                      if (error.isNotEmpty)
+                        Text(error, style: const TextStyle(color: Colors.red)),
+                    ]),
+                  ),
+                ]),
+              ),
+            ),
           ),
         ),
       );
 }
 
+// अपने आप खिसकने वाला बैनर
+class Slider3 extends StatefulWidget {
+  const Slider3({super.key, required this.onTap});
+  final void Function(int tab) onTap;
+
+  @override
+  State<Slider3> createState() => _Slider3State();
+}
+
+class _Slider3State extends State<Slider3> {
+  final pages = PageController(viewportFraction: 0.92);
+  int now = 0;
+  Timer? timer;
+
+  @override
+  void initState() {
+    super.initState();
+    timer = Timer.periodic(const Duration(seconds: 3), (_) {
+      if (!pages.hasClients) return;
+      pages.animateToPage((now + 1) % 3,
+          duration: const Duration(milliseconds: 500),
+          curve: Curves.easeInOut);
+    });
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    pages.dispose();
+    super.dispose();
+  }
+
+  Widget slide(String title, String sub, Item art, Color color, int tab) =>
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+        child: GestureDetector(
+          onTap: () => widget.onTap(tab),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: card(color),
+            child: Row(children: [
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(title,
+                            style: const TextStyle(
+                                color: ink,
+                                fontSize: 22,
+                                height: 1.3,
+                                fontWeight: FontWeight.w800)),
+                        Text(sub, style: const TextStyle(color: ink)),
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 6),
+                          decoration: BoxDecoration(
+                              color: orange,
+                              borderRadius: BorderRadius.circular(20)),
+                          child: const Text('अभी देखें →',
+                              style: TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold)),
+                        ),
+                      ]),
+                ),
+              ),
+              picture(art, 140, 110),
+            ]),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => Column(children: [
+        SizedBox(
+          height: 170,
+          child: PageView(
+            controller: pages,
+            onPageChanged: (i) => setState(() => now = i),
+            children: [
+              slide('गरमा-गरम\nखाना', 'घर बैठे मंगाएँ', foodArt,
+                  const Color(0xFFFFE6CC), 1),
+              slide('ताज़ा किराना\nऔर सब्ज़ी', 'आसपास की दुकान से', groceryArt,
+                  const Color(0xFFE1F5CC), 2),
+              slide('घर का कोई\nभी काम', 'कारीगर बुलाएँ', workers.first,
+                  const Color(0xFFF0E6FA), 3),
+            ],
+          ),
+        ),
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          for (var i = 0; i < 3; i++)
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 300),
+              margin: const EdgeInsets.all(3),
+              width: now == i ? 22 : 7,
+              height: 7,
+              decoration: BoxDecoration(
+                  color: now == i ? purple : const Color(0xFFD5C8E0),
+                  borderRadius: BorderRadius.circular(4)),
+            ),
+        ]),
+      ]);
+}
+
 class Shell extends StatefulWidget {
-  const Shell({super.key});
+  const Shell({super.key, required this.onLogout});
+  final VoidCallback onLogout;
 
   @override
   State<Shell> createState() => _ShellState();
 }
 
 class _ShellState extends State<Shell> {
-  int tab = 0; // 0 होम, 1 खाना, 2 किराना, 3 सेवाएँ, 4 सैलून, 5 प्रोफ़ाइल
+  int tab = 0;
   bool shopSwitch = true;
+  String query = '';
   final cart = <Item, int>{};
   Timer? clock;
 
@@ -156,6 +430,7 @@ class _ShellState extends State<Shell> {
     return shopSwitch && hour >= 9 && hour < 21;
   }
 
+  String get address => prefs.getString('address') ?? '';
   int get count => cart.values.fold(0, (a, b) => a + b);
   int get total =>
       cart.entries.fold(0, (sum, e) => sum + e.key.price * e.value);
@@ -180,8 +455,6 @@ class _ShellState extends State<Shell> {
   void book(String name) =>
       say('$name: यह अभी टेस्ट है, बुकिंग किसी को नहीं भेजी गई');
 
-  String query = '';
-
   void add(Item f) {
     HapticFeedback.selectionClick();
     setState(() => cart[f] = (cart[f] ?? 0) + 1);
@@ -198,55 +471,133 @@ class _ShellState extends State<Shell> {
     });
   }
 
-  // जोड़ें बटन, जोड़ने के बाद − गिनती +
+  Future<void> editAddress() async {
+    var house = address;
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheet) => Padding(
+        padding: EdgeInsets.fromLTRB(
+            20, 20, 20, MediaQuery.of(sheet).viewInsets.bottom + 20),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('डिलीवरी का पता',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 12),
+          TextFormField(
+            initialValue: house,
+            maxLines: 3,
+            onChanged: (v) => house = v,
+            decoration: const InputDecoration(
+              border: OutlineInputBorder(),
+              hintText: 'घर, मोहल्ला, पहचान, गाँव/कस्बा, PIN',
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: () {
+                prefs.setString('address', house.trim());
+                Navigator.pop(sheet);
+              },
+              child: const Text('पता सेव करें'),
+            ),
+          ),
+        ]),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
   Widget stepper(Item f, bool enabled) {
     final n = cart[f] ?? 0;
     if (n == 0) {
       return SizedBox(
-        height: 36,
+        height: 34,
         child: OutlinedButton(
+          style: OutlinedButton.styleFrom(
+              foregroundColor: orange,
+              side: const BorderSide(color: orange),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10))),
           onPressed: enabled ? () => add(f) : null,
-          child: Text(enabled ? 'जोड़ें' : 'बंद'),
+          child: Text(enabled ? 'ADD +' : 'बंद'),
         ),
       );
     }
-    return Container(
-      height: 36,
-      decoration: BoxDecoration(
-          color: purple, borderRadius: BorderRadius.circular(18)),
+    Widget half(IconData icon, VoidCallback? tap) => InkWell(
+          onTap: tap,
+          child: SizedBox(
+              width: 32,
+              height: 34,
+              child: Icon(icon, color: Colors.white, size: 18)),
+        );
+    return Material(
+      color: orange,
+      borderRadius: BorderRadius.circular(10),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        IconButton(
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 34),
-          icon: const Icon(Icons.remove, color: Colors.white, size: 18),
-          onPressed: () => remove(f),
-        ),
+        half(Icons.remove, () => remove(f)),
         Text('$n',
             style: const TextStyle(
                 color: Colors.white, fontWeight: FontWeight.bold)),
-        IconButton(
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 34),
-          icon: const Icon(Icons.add, color: Colors.white, size: 18),
-          onPressed: enabled ? () => add(f) : null,
-        ),
+        half(Icons.add, enabled ? () => add(f) : null),
       ]),
     );
   }
 
-  Widget heading(String text, IconData icon, VoidCallback all) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 18, 8, 6),
+  Widget productTile(Item f, bool enabled) => Container(
+        width: 128,
+        padding: const EdgeInsets.all(8),
+        decoration: card(),
+        child: Column(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              picture(f, 108, 70),
+              Text(f.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      color: ink, fontWeight: FontWeight.w700)),
+              Text('₹${f.price}',
+                  style: const TextStyle(fontWeight: FontWeight.w800)),
+              stepper(f, enabled),
+            ]),
+      );
+
+  Widget row(Item f, bool enabled) => Container(
+        margin: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+        padding: const EdgeInsets.all(12),
+        decoration: card(),
         child: Row(children: [
-          Icon(icon, color: purple),
-          const SizedBox(width: 8),
+          picture(f, 72, 60),
+          const SizedBox(width: 12),
+          Expanded(child: Text('${f.name}\n₹${f.price}')),
+          stepper(f, enabled),
+        ]),
+      );
+
+  Widget service(Item i) => Container(
+        margin: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+        padding: const EdgeInsets.all(12),
+        decoration: card(),
+        child: Row(children: [
+          picture(i, 72, 60),
+          const SizedBox(width: 12),
+          Expanded(child: Text(i.name)),
+          FilledButton(onPressed: () => book(i.name), child: const Text('बुक')),
+        ]),
+      );
+
+  Widget heading(String text, int target) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 18, 8, 4),
+        child: Row(children: [
           Expanded(
             child: Text(text,
                 style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
-                    color: purple)),
+                    fontSize: 18, fontWeight: FontWeight.w800, color: ink)),
           ),
-          TextButton(onPressed: all, child: const Text('सब देखें')),
+          TextButton(
+              onPressed: () => go(target), child: const Text('सब देखें')),
         ]),
       );
 
@@ -254,104 +605,83 @@ class _ShellState extends State<Shell> {
         height: height,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
           itemCount: children.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 10),
+          separatorBuilder: (_, __) => const SizedBox(width: 12),
           itemBuilder: (_, i) => children[i],
         ),
       );
 
-  Widget productTile(Item f, bool enabled) => Container(
-        width: 122,
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: const [BoxShadow(color: Color(0x1A000000), blurRadius: 6)],
-        ),
-        child: Column(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              picture(f, w: 100, h: 64),
-              Text(f.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.bold)),
-              Text('₹${f.price}'),
-              stepper(f, enabled),
-            ]),
-      );
-
-  Widget workerTile(Item i) => SizedBox(
-        width: 104,
-        child: Tap(
-          color: const Color(0xFFF3E8FA),
-          onTap: () => book(i.name),
+  Widget workerTile(Item i) => GestureDetector(
+        onTap: () => book(i.name),
+        child: Container(
+          width: 104,
+          decoration: card(),
           child: Column(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
-                picture(i, w: 92, h: 72),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text(i.name,
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      style: const TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.bold)),
-                ),
+                picture(i, 88, 70),
+                Text(i.name,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    style: const TextStyle(
+                        fontSize: 12, fontWeight: FontWeight.w700)),
               ]),
         ),
       );
 
-  Widget category(
-          String name, Item art, Color color, Color text, int target) =>
-      Expanded(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Tap(
-            color: color,
-            onTap: () => go(target),
-            child: SizedBox(
-              height: 108,
-              child: Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    picture(art, w: 70, h: 52),
-                    Text(name,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                            height: 1.2,
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            color: text)),
-                  ]),
-            ),
+  Widget category(String name, Item art, Color color, int target) => Expanded(
+        child: GestureDetector(
+          onTap: () {
+            HapticFeedback.lightImpact();
+            go(target);
+          },
+          child: Container(
+            height: 104,
+            margin: const EdgeInsets.symmetric(horizontal: 4),
+            decoration: card(color),
+            child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  picture(art, 70, 52),
+                  Text(name,
+                      style: const TextStyle(
+                          fontSize: 13,
+                          color: ink,
+                          fontWeight: FontWeight.w800)),
+                ]),
           ),
         ),
       );
 
-  Widget home() {
-    final q = query.trim();
-    final found = [...foods, ...groceries].where((i) => i.name.contains(q));
-    final help = [...workers, ...interiors].where((i) => i.name.contains(q));
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 90),
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: Align(
-              alignment: Alignment.centerLeft,
-              child: picture(logo, w: 190, h: 44)),
+  Widget header() => Container(
+        padding: EdgeInsets.fromLTRB(
+            16, MediaQuery.of(context).padding.top + 12, 16, 20),
+        decoration: const BoxDecoration(
+          gradient: headerGradient,
+          borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
         ),
-        const ListTile(
-          leading: Icon(Icons.location_on, color: purple),
-          title: Text('घर पर डिलीवरी',
-              style: TextStyle(fontWeight: FontWeight.bold)),
-          subtitle: Text('Gopiganj, Bhadohi · 221303'),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: TextFormField(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          logoPill(),
+          const SizedBox(height: 14),
+          InkWell(
+            onTap: editAddress,
+            child: Row(children: [
+              const Icon(Icons.location_on, color: orange),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                    address.isEmpty ? 'अपना पता डालें' : address,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        color: Colors.white, fontWeight: FontWeight.w700)),
+              ),
+              const Icon(Icons.keyboard_arrow_down, color: Colors.white),
+            ]),
+          ),
+          const SizedBox(height: 14),
+          TextFormField(
             initialValue: query,
             onChanged: (v) => setState(() => query = v),
             decoration: InputDecoration(
@@ -360,98 +690,91 @@ class _ShellState extends State<Shell> {
               filled: true,
               fillColor: Colors.white,
               border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(30),
+                  borderRadius: BorderRadius.circular(16),
                   borderSide: BorderSide.none),
             ),
           ),
-        ),
+        ]),
+      );
+
+  Widget home() {
+    final q = query.trim();
+    final found = [...foods, ...groceries].where((i) => i.name.contains(q));
+    final help = [...workers, ...interiors].where((i) => i.name.contains(q));
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 24),
+      children: [
+        header(),
         if (q.isNotEmpty) ...[
-          for (final f in found) goods(f, !foods.contains(f) || isOpen),
+          for (final f in found) row(f, !foods.contains(f) || isOpen),
           for (final i in help) service(i),
           if (found.isEmpty && help.isEmpty)
             const Padding(
                 padding: EdgeInsets.all(24), child: Text('कुछ नहीं मिला')),
         ] else ...[
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Tap(
-              onTap: () => go(1),
-              child: AspectRatio(
-                aspectRatio: 827 / 276,
-                child: FittedBox(child: picture(bannerArt, w: 827, h: 276)),
-              ),
-            ),
-          ),
+          const SizedBox(height: 8),
+          Slider3(onTap: go),
+          const SizedBox(height: 10),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Row(children: [
-              category('खाना-\nमिठाई', const Item('', 0, 22, 677, 185, 94),
-                  const Color(0xFFFFE6CC), const Color(0xFF7A1E14), 1),
-              category('किराना-\nसब्ज़ी', const Item('', 0, 235, 665, 188, 104),
-                  const Color(0xFFE1F5CC), const Color(0xFF145214), 2),
-              category('घर की\nसेवा', const Item('', 0, 485, 594, 125, 96),
-                  const Color(0xFF0B63E5), Colors.white, 3),
-              category('सैलून\n', const Item('', 0, 678, 594, 140, 118),
-                  const Color(0xFFFAD4F0), purple, 4),
+              category('खाना', foodArt, const Color(0xFFFFE6CC), 1),
+              category('किराना', groceryArt, const Color(0xFFE1F5CC), 2),
+              category('घर सेवा', serviceArt, const Color(0xFFDCEBFF), 3),
+              category('सैलून', salonArt, const Color(0xFFFAD4F0), 4),
             ]),
           ),
-          heading('खाना-मिठाई', Icons.restaurant, () => go(1)),
-          Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: banner()),
-          strip(178, [for (final f in foods) productTile(f, isOpen)]),
-          heading('किराना, सब्ज़ी और फल', Icons.shopping_cart, () => go(2)),
-          strip(178, [for (final g in groceries) productTile(g, true)]),
-          heading('घर की सेवा', Icons.home_repair_service, () => go(3)),
-          strip(136, [for (final w in workers) workerTile(w)]),
-          heading('इंटीरियर और अन्य सेवाएँ', Icons.chair, () => go(3)),
-          strip(136, [for (final i in interiors) workerTile(i)]),
+          heading('क्या खाने का मन है?', 1),
+          if (!isOpen) notice(),
+          strip(196, [for (final f in foods) productTile(f, isOpen)]),
+          heading('ताज़ा किराना और सब्ज़ी', 2),
+          strip(196, [for (final g in groceries) productTile(g, true)]),
+          heading('घर की सेवा', 3),
+          strip(142, [for (final w in workers) workerTile(w)]),
+          heading('इंटीरियर और अन्य काम', 3),
+          strip(142, [for (final i in interiors) workerTile(i)]),
         ],
       ],
     );
   }
 
-  Widget banner() => Card(
-        color: isOpen ? Colors.green.shade100 : Colors.red.shade100,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Text(
+  Widget notice() => Container(
+        margin: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+        padding: const EdgeInsets.all(14),
+        decoration:
+            card(isOpen ? const Color(0xFFDDF5E3) : const Color(0xFFFFE1DC)),
+        child: Text(
             isOpen
                 ? 'रेस्टोरेंट खुला है'
                 : 'रेस्टोरेंट बंद है (समय: सुबह 9 से रात 9)',
-            style: const TextStyle(fontWeight: FontWeight.bold),
-          ),
-        ),
+            style: const TextStyle(fontWeight: FontWeight.bold)),
       );
 
-  Widget goods(Item f, bool enabled) => Card(
-        child: ListTile(
-          leading: picture(f),
-          title: Text(f.name),
-          subtitle: Text('₹${f.price} (उदाहरण)'),
-          trailing: stepper(f, enabled),
+  Widget listPage(String title, List<Widget> children) => Column(children: [
+        Container(
+          width: double.infinity,
+          padding: EdgeInsets.fromLTRB(
+              20, MediaQuery.of(context).padding.top + 16, 20, 18),
+          decoration: const BoxDecoration(gradient: headerGradient),
+          child: Text(title,
+              style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800)),
         ),
-      );
-
-  Widget service(Item i) => Card(
-        child: ListTile(
-          leading: picture(i),
-          title: Text(i.name),
-          trailing: FilledButton(
-              onPressed: () => book(i.name), child: const Text('बुक')),
+        Expanded(
+          child: ListView(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              children: children),
         ),
-      );
-
-  Widget listPage(List<Widget> children) =>
-      ListView(padding: const EdgeInsets.all(12), children: children);
+      ]);
 
   void openCart() {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       builder: (sheet) => StatefulBuilder(builder: (sheet, refresh) {
-        final needsFood = cart.keys.any(foods.contains);
-        final blocked = needsFood && !isOpen;
+        final blocked = cart.keys.any(foods.contains) && !isOpen;
         return SafeArea(
           child: ListView(
             shrinkWrap: true,
@@ -466,13 +789,7 @@ class _ShellState extends State<Shell> {
                     icon: const Icon(Icons.remove_circle_outline),
                     tooltip: 'एक हटाएँ',
                     onPressed: () {
-                      setState(() {
-                        if (e.value > 1) {
-                          cart[e.key] = e.value - 1;
-                        } else {
-                          cart.remove(e.key);
-                        }
-                      });
+                      remove(e.key);
                       refresh(() {});
                     },
                   ),
@@ -489,6 +806,10 @@ class _ShellState extends State<Shell> {
                       ? null
                       : () {
                           Navigator.pop(sheet);
+                          if (address.isEmpty) {
+                            editAddress();
+                            return;
+                          }
                           setState(cart.clear);
                           say('ऑर्डर हो गया (टेस्ट), कैश ऑन डिलीवरी');
                         },
@@ -502,70 +823,98 @@ class _ShellState extends State<Shell> {
     );
   }
 
+  Widget cartBar() => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+        child: Material(
+          color: purple,
+          borderRadius: BorderRadius.circular(16),
+          elevation: 6,
+          child: InkWell(
+            onTap: openCart,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(children: [
+                Expanded(
+                  child: Text('$count आइटम  |  ₹$total',
+                      style: const TextStyle(
+                          color: Colors.white, fontWeight: FontWeight.w800)),
+                ),
+                const Text('कार्ट देखें ›',
+                    style: TextStyle(
+                        color: Colors.white, fontWeight: FontWeight.w800)),
+              ]),
+            ),
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final pages = [
       home,
-      () => listPage([banner(), for (final f in foods) goods(f, isOpen)]),
-      () => listPage([for (final g in groceries) goods(g, true)]),
-      () => listPage([for (final i in [...workers, ...interiors]) service(i)]),
-      () => listPage([service(workers.last)]),
-      () => listPage([
-            const Text('दुकानदार पैनल',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-            banner(),
+      () => listPage('खाना-मिठाई',
+          [notice(), for (final f in foods) row(f, isOpen)]),
+      () => listPage(
+          'किराना-सब्ज़ी', [for (final g in groceries) row(g, true)]),
+      () => listPage('सेवाएँ',
+          [for (final i in [...workers, ...interiors]) service(i)]),
+      () => listPage('सैलून', [service(workers.last)]),
+      () => listPage('प्रोफ़ाइल', [
+            ListTile(
+              leading: const Icon(Icons.phone),
+              title: Text('+91 ${prefs.getString('phone') ?? ''}'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.location_on),
+              title: Text(address.isEmpty ? 'पता डालें' : address),
+              trailing: const Icon(Icons.edit),
+              onTap: editAddress,
+            ),
+            notice(),
             SwitchListTile(
-              title: const Text('रेस्टोरेंट चालू रखें'),
+              title: const Text('दुकानदार: रेस्टोरेंट चालू रखें'),
               value: shopSwitch,
               onChanged: (v) => setState(() => shopSwitch = v),
             ),
+            ListTile(
+              leading: const Icon(Icons.logout),
+              title: const Text('लॉगआउट'),
+              onTap: widget.onLogout,
+            ),
           ]),
     ];
-    const titles = ['', 'खाना-मिठाई', 'किराना-सब्ज़ी', 'सेवाएँ', 'सैलून', 'प्रोफ़ाइल'];
     const icons = [
-      Icons.home,
-      Icons.restaurant,
-      Icons.shopping_cart,
-      Icons.build,
-      Icons.content_cut,
-      Icons.person,
+      Icons.home_rounded,
+      Icons.restaurant_rounded,
+      Icons.shopping_basket_rounded,
+      Icons.handyman_rounded,
+      Icons.content_cut_rounded,
+      Icons.person_rounded,
     ];
     const labels = ['होम', 'खाना', 'किराना', 'सेवाएँ', 'सैलून', 'प्रोफ़ाइल'];
-    return Scaffold(
-      appBar: tab == 0
-          ? null
-          : AppBar(
-              title: Text(titles[tab]),
-              backgroundColor: purple,
-              foregroundColor: Colors.white,
-            ),
-      body: SafeArea(
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 250),
-          child: KeyedSubtree(key: ValueKey(tab), child: pages[tab]()),
-        ),
-      ),
-      floatingActionButton: count == 0
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: openCart,
-              backgroundColor: yellow,
-              icon: const Icon(Icons.shopping_bag),
-              label: Text('कार्ट $count · ₹$total'),
-            ),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: tab,
-        onTap: go,
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: purple,
-        selectedItemColor: yellow,
-        unselectedItemColor: Colors.white,
-        selectedFontSize: 11,
-        unselectedFontSize: 11,
-        items: [
-          for (var i = 0; i < 6; i++)
-            BottomNavigationBarItem(icon: Icon(icons[i]), label: labels[i]),
-        ],
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        body: pages[tab](),
+        bottomNavigationBar:
+            Column(mainAxisSize: MainAxisSize.min, children: [
+          if (count > 0) cartBar(),
+          BottomNavigationBar(
+            currentIndex: tab,
+            onTap: go,
+            type: BottomNavigationBarType.fixed,
+            backgroundColor: Colors.white,
+            selectedItemColor: purple,
+            unselectedItemColor: const Color(0xFF857A8F),
+            selectedFontSize: 11,
+            unselectedFontSize: 11,
+            items: [
+              for (var i = 0; i < 6; i++)
+                BottomNavigationBarItem(
+                    icon: Icon(icons[i]), label: labels[i]),
+            ],
+          ),
+        ]),
       ),
     );
   }

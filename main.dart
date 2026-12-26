@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 const purple = Color(0xFF4E0D6E);
 const yellow = Color(0xFFFFC400);
@@ -76,9 +77,9 @@ const interiors = [
   Item('सफाई (हाउसकीपिंग)', 0, 682, 1544, 66, 58),
 ];
 
-Widget picture(Item i) => SizedBox(
-      width: 64,
-      height: 56,
+Widget picture(Item i, {double w = 64, double h = 56}) => SizedBox(
+      width: w,
+      height: h,
       child: FittedBox(
         child: SizedBox(
           width: i.w,
@@ -98,6 +99,44 @@ Widget picture(Item i) => SizedBox(
         ),
       ),
     );
+
+const logo = Item('', 0, 25, 16, 400, 92);
+const bannerArt = Item('', 0, 13, 282, 827, 276);
+
+// दबाने पर बटन थोड़ा दबता है, ripple और हल्का कंपन
+class Tap extends StatefulWidget {
+  const Tap({super.key, required this.onTap, required this.child, this.color});
+  final VoidCallback onTap;
+  final Widget child;
+  final Color? color;
+
+  @override
+  State<Tap> createState() => _TapState();
+}
+
+class _TapState extends State<Tap> {
+  bool down = false;
+
+  @override
+  Widget build(BuildContext context) => AnimatedScale(
+        scale: down ? 0.94 : 1,
+        duration: const Duration(milliseconds: 100),
+        child: Material(
+          color: widget.color ?? Colors.white,
+          elevation: 2,
+          borderRadius: BorderRadius.circular(18),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onHighlightChanged: (v) => setState(() => down = v),
+            onTap: () {
+              HapticFeedback.lightImpact();
+              widget.onTap();
+            },
+            child: widget.child,
+          ),
+        ),
+      );
+}
 
 class Shell extends StatefulWidget {
   const Shell({super.key});
@@ -141,39 +180,236 @@ class _ShellState extends State<Shell> {
   void book(String name) =>
       say('$name: यह अभी टेस्ट है, बुकिंग किसी को नहीं भेजी गई');
 
-  Widget home() => LayoutBuilder(builder: (context, box) {
-        final s = box.maxWidth / 852;
-        Widget spot(double l, double t, double r, double b, VoidCallback tap) =>
-            Positioned(
-              left: l * s,
-              top: (t - 46) * s,
-              width: (r - l) * s,
-              height: (b - t) * s,
-              child: GestureDetector(
-                  behavior: HitTestBehavior.opaque, onTap: tap),
-            );
-        const lefts = [16.0, 156.0, 295.0, 436.0, 573.0, 710.0];
-        return SingleChildScrollView(
-          child: SizedBox(
-            width: box.maxWidth,
-            height: 1679 * s,
-            child: Stack(children: [
-              Image.asset('home.jpg', width: box.maxWidth, fit: BoxFit.fitWidth),
-              spot(13, 328, 840, 604, () => go(1)),
-              spot(13, 628, 215, 822, () => go(1)),
-              spot(226, 628, 430, 822, () => go(2)),
-              spot(442, 628, 650, 822, () => go(3)),
-              spot(662, 628, 840, 822, () => go(4)),
-              spot(13, 875, 840, 1062, () => go(1)),
-              spot(13, 1110, 840, 1300, () => go(2)),
-              for (var i = 0; i < 6; i++)
-                spot(lefts[i], 1365, lefts[i] + 128, 1525,
-                    () => book(workers[i].name)),
-              spot(13, 1580, 840, 1712, () => go(3)),
+  String query = '';
+
+  void add(Item f) {
+    HapticFeedback.selectionClick();
+    setState(() => cart[f] = (cart[f] ?? 0) + 1);
+  }
+
+  void remove(Item f) {
+    setState(() {
+      final n = (cart[f] ?? 0) - 1;
+      if (n > 0) {
+        cart[f] = n;
+      } else {
+        cart.remove(f);
+      }
+    });
+  }
+
+  // जोड़ें बटन, जोड़ने के बाद − गिनती +
+  Widget stepper(Item f, bool enabled) {
+    final n = cart[f] ?? 0;
+    if (n == 0) {
+      return SizedBox(
+        height: 36,
+        child: OutlinedButton(
+          onPressed: enabled ? () => add(f) : null,
+          child: Text(enabled ? 'जोड़ें' : 'बंद'),
+        ),
+      );
+    }
+    return Container(
+      height: 36,
+      decoration: BoxDecoration(
+          color: purple, borderRadius: BorderRadius.circular(18)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        IconButton(
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 34),
+          icon: const Icon(Icons.remove, color: Colors.white, size: 18),
+          onPressed: () => remove(f),
+        ),
+        Text('$n',
+            style: const TextStyle(
+                color: Colors.white, fontWeight: FontWeight.bold)),
+        IconButton(
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 34),
+          icon: const Icon(Icons.add, color: Colors.white, size: 18),
+          onPressed: enabled ? () => add(f) : null,
+        ),
+      ]),
+    );
+  }
+
+  Widget heading(String text, IconData icon, VoidCallback all) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 18, 8, 6),
+        child: Row(children: [
+          Icon(icon, color: purple),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(text,
+                style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                    color: purple)),
+          ),
+          TextButton(onPressed: all, child: const Text('सब देखें')),
+        ]),
+      );
+
+  Widget strip(double height, List<Widget> children) => SizedBox(
+        height: height,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          itemCount: children.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 10),
+          itemBuilder: (_, i) => children[i],
+        ),
+      );
+
+  Widget productTile(Item f, bool enabled) => Container(
+        width: 122,
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: const [BoxShadow(color: Color(0x1A000000), blurRadius: 6)],
+        ),
+        child: Column(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              picture(f, w: 100, h: 64),
+              Text(f.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
+              Text('₹${f.price}'),
+              stepper(f, enabled),
+            ]),
+      );
+
+  Widget workerTile(Item i) => SizedBox(
+        width: 104,
+        child: Tap(
+          color: const Color(0xFFF3E8FA),
+          onTap: () => book(i.name),
+          child: Column(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                picture(i, w: 92, h: 72),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(i.name,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      style: const TextStyle(
+                          fontSize: 13, fontWeight: FontWeight.bold)),
+                ),
+              ]),
+        ),
+      );
+
+  Widget category(
+          String name, Item art, Color color, Color text, int target) =>
+      Expanded(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Tap(
+            color: color,
+            onTap: () => go(target),
+            child: SizedBox(
+              height: 108,
+              child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    picture(art, w: 70, h: 52),
+                    Text(name,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            height: 1.2,
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: text)),
+                  ]),
+            ),
+          ),
+        ),
+      );
+
+  Widget home() {
+    final q = query.trim();
+    final found = [...foods, ...groceries].where((i) => i.name.contains(q));
+    final help = [...workers, ...interiors].where((i) => i.name.contains(q));
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 90),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Align(
+              alignment: Alignment.centerLeft,
+              child: picture(logo, w: 190, h: 44)),
+        ),
+        const ListTile(
+          leading: Icon(Icons.location_on, color: purple),
+          title: Text('घर पर डिलीवरी',
+              style: TextStyle(fontWeight: FontWeight.bold)),
+          subtitle: Text('Gopiganj, Bhadohi · 221303'),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: TextFormField(
+            initialValue: query,
+            onChanged: (v) => setState(() => query = v),
+            decoration: InputDecoration(
+              hintText: 'किराना, खाना या सेवा खोजें...',
+              prefixIcon: const Icon(Icons.search, color: purple),
+              filled: true,
+              fillColor: Colors.white,
+              border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(30),
+                  borderSide: BorderSide.none),
+            ),
+          ),
+        ),
+        if (q.isNotEmpty) ...[
+          for (final f in found) goods(f, !foods.contains(f) || isOpen),
+          for (final i in help) service(i),
+          if (found.isEmpty && help.isEmpty)
+            const Padding(
+                padding: EdgeInsets.all(24), child: Text('कुछ नहीं मिला')),
+        ] else ...[
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Tap(
+              onTap: () => go(1),
+              child: AspectRatio(
+                aspectRatio: 827 / 276,
+                child: FittedBox(child: picture(bannerArt, w: 827, h: 276)),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(children: [
+              category('खाना-\nमिठाई', const Item('', 0, 22, 677, 185, 94),
+                  const Color(0xFFFFE6CC), const Color(0xFF7A1E14), 1),
+              category('किराना-\nसब्ज़ी', const Item('', 0, 235, 665, 188, 104),
+                  const Color(0xFFE1F5CC), const Color(0xFF145214), 2),
+              category('घर की\nसेवा', const Item('', 0, 485, 594, 125, 96),
+                  const Color(0xFF0B63E5), Colors.white, 3),
+              category('सैलून\n', const Item('', 0, 678, 594, 140, 118),
+                  const Color(0xFFFAD4F0), purple, 4),
             ]),
           ),
-        );
-      });
+          heading('खाना-मिठाई', Icons.restaurant, () => go(1)),
+          Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: banner()),
+          strip(178, [for (final f in foods) productTile(f, isOpen)]),
+          heading('किराना, सब्ज़ी और फल', Icons.shopping_cart, () => go(2)),
+          strip(178, [for (final g in groceries) productTile(g, true)]),
+          heading('घर की सेवा', Icons.home_repair_service, () => go(3)),
+          strip(136, [for (final w in workers) workerTile(w)]),
+          heading('इंटीरियर और अन्य सेवाएँ', Icons.chair, () => go(3)),
+          strip(136, [for (final i in interiors) workerTile(i)]),
+        ],
+      ],
+    );
+  }
 
   Widget banner() => Card(
         color: isOpen ? Colors.green.shade100 : Colors.red.shade100,
@@ -193,12 +429,7 @@ class _ShellState extends State<Shell> {
           leading: picture(f),
           title: Text(f.name),
           subtitle: Text('₹${f.price} (उदाहरण)'),
-          trailing: FilledButton(
-            onPressed: enabled
-                ? () => setState(() => cart[f] = (cart[f] ?? 0) + 1)
-                : null,
-            child: const Text('जोड़ें'),
-          ),
+          trailing: stepper(f, enabled),
         ),
       );
 
@@ -308,7 +539,12 @@ class _ShellState extends State<Shell> {
               backgroundColor: purple,
               foregroundColor: Colors.white,
             ),
-      body: SafeArea(child: pages[tab]()),
+      body: SafeArea(
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 250),
+          child: KeyedSubtree(key: ValueKey(tab), child: pages[tab]()),
+        ),
+      ),
       floatingActionButton: count == 0
           ? null
           : FloatingActionButton.extended(

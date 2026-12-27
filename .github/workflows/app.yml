@@ -1,0 +1,33 @@
+name: Naya JhatPat APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: unzip -q -o jhatpat-app.zip -d src
+      - name: Build
+        working-directory: src/jhatpat
+        run: |
+          flutter create --platforms=android --project-name jhatpat .
+          rm -rf test
+          sed -i 's/android:label="jhatpat"/android:label="JhatPat"/' android/app/src/main/AndroidManifest.xml
+          for s in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
+            convert assets/logo.png -resize ${s#*:}x${s#*:} android/app/src/main/res/mipmap-${s%:*}/ic_launcher.png
+          done
+          flutter pub get
+          flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JhatPat-NAYA-APK
+          path: src/jhatpat/build/app/outputs/flutter-apk/app-release.apk
